@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import time
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import urlencode
@@ -117,6 +118,34 @@ async def test_api_serves_admin_data(client, seeded_bot):
     codes = await client.get('/panel/api/codes?status=all', headers=good)
     assert codes.status == 200 and (await codes.json())['codes'] == []
     assert (await client.get('/panel/api/codes?status=nope', headers=good)).status == 400
+
+
+async def test_api_bots_sorts_and_daily_counts(client, seeded_bot):
+    good = {'X-Telegram-Init-Data': make_init_data()}
+    now = date.today()
+    yesterday = (now - timedelta(days=1)).isoformat()
+    async with get_session() as session:
+        session.add(UserBot(id=2, bot_username='fresh', owner_id=ADMIN, bot_token='t2',
+                            created_at='2026-01-02 00:00:00'))
+        session.add_all([
+            FileMapping(bot_db_id=2, code='c-yd', file_type='photo',
+                        telegram_file_id='c-yd', user_id=1, created_at=yesterday),
+            FileMapping(bot_db_id=1, code='c-td', file_type='photo',
+                        telegram_file_id='c-td', user_id=1, created_at=now.isoformat()),
+        ])
+        await session.commit()
+
+    data = await (await client.get('/panel/api/bots?status=all&sort=yesterday&page=1',
+                                   headers=good)).json()
+    assert data['bots'][0]['id'] == 2, '昨日新增的 Bot 排前'
+    assert data['bots'][0]['yesterday_file_count'] == 1
+    assert data['bots'][0]['today_file_count'] == 0
+
+    data = await (await client.get('/panel/api/bots?status=all&sort=today&page=1',
+                                   headers=good)).json()
+    assert data['bots'][0]['id'] == 1, '今日新增的 Bot 排前'
+
+    assert (await client.get('/panel/api/bots?sort=weird', headers=good)).status == 400
 
 
 async def test_disabled_panel_registers_nothing(monkeypatch):

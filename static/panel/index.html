@@ -40,6 +40,10 @@
       <span class="chip" v-for="f in botFilters" :key="f[0]"
             :class="{ on: botStatus === f[0] }" @click="setBotFilter(f[0])">{{ f[1] }}</span>
     </div>
+    <div class="chips">
+      <span class="chip" v-for="s in botSorts" :key="s[0]"
+            :class="{ on: botSort === s[0] }" @click="setBotSort(s[0])">{{ s[1] }}</span>
+    </div>
     <p class="muted" v-if="errors.bots"><span class="error">加载失败：{{ errors.bots }}</span></p>
     <p class="muted" v-else-if="!botsLoaded"><span class="spin"></span> 加载中…</p>
     <p class="muted" v-else-if="!bots.length">暂无符合条件的 Bot</p>
@@ -51,7 +55,9 @@
             <span class="dot" style="background: currentColor"></span>{{ bot.status_label }}
           </span>
         </div>
-        <div class="sub">主人 {{ bot.owner_id }} · 文件 {{ fmt(bot.file_count) }} · DB {{ bot.id }}
+        <div class="sub">主人 {{ bot.owner_id }} · 文件 {{ fmt(bot.file_count) }}
+          · 今日 +{{ fmt(bot.today_file_count) }} · 昨日 +{{ fmt(bot.yesterday_file_count) }}
+          · DB {{ bot.id }}
           · 创建 {{ bot.created_at }}<template v-if="bot.node_id"> · 节点 {{ bot.node_id }}</template>
           · {{ detail && detail.botId === bot.id ? '收起' : '点击展开' }}</div>
       </div>
@@ -76,7 +82,11 @@
           <p class="muted" v-if="detail.error"><span class="error">加载失败：{{ detail.error }}</span></p>
           <p class="muted" v-else-if="detail.loading"><span class="spin"></span> 加载中…</p>
           <p class="muted" v-else-if="!detail.files.length">该 Bot 没有符合条件的文件</p>
-          <div v-else>
+          <template v-else>
+            <div class="bar">
+              <button class="mini primary" @click="copyPage">📋 复制整页（{{ detail.files.length }} 个码）</button>
+              <span class="muted" v-if="pageCopied">{{ pageCopied }}</span>
+            </div>
             <div v-for="file in detail.files" :key="file.code">
               <div class="fileline">
                 <span class="mono">{{ typeEmoji(file.file_type) }} {{ file.code }}</span>
@@ -84,7 +94,7 @@
               </div>
               <div class="sub">{{ file.created_at }} · 上传者 {{ file.user_id ?? '—' }}</div>
             </div>
-          </div>
+          </template>
           <pager :page="detail.page" :last="detail.lastPage" :total="detail.total"
                  unit="个文件" @go="goDetailPage($event)"></pager>
         </template>
@@ -317,7 +327,7 @@
   </template>
 </div>
 <script src="vendor/vue.global.prod.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 <script>
   // 自检：加载完成后 app.js 会置 __panelBooted；缺失说明资源被缓存/加载失败
   window.addEventListener('load', () => {

@@ -66,7 +66,8 @@ _PLATFORM_BOT_FILTERS = {
     'active': '活跃', 'revoked': 'Token 失效', 'banned': '封禁', 'all': '全部',
 }
 _PLATFORM_BOT_SORTS = {
-    'name': '用户名', 'today': '今日新增', 'created': '创建日期', 'files': '文件总数',
+    'name': '用户名', 'today': '今日新增', 'yesterday': '昨日新增',
+    'created': '创建日期', 'files': '文件总数',
 }
 PLATFORM_BOTS_CALLBACK = (
     rf"^platform_bots\|({'|'.join(_PLATFORM_BOT_FILTERS)})\|([1-9][0-9]{{0,9}})"
@@ -130,6 +131,7 @@ async def _platform_bots_page(status: str, page: int = 1, *, sort: str = 'name')
             f"所有者 {user_id_html(owner_id)}"
             f" · 创建 {escape(bot['created_at'][:19]) or '—'}\n"
             f"文件 {bot['file_count']:,} · 今日 +{bot['today_file_count']:,}"
+            f" · 昨日 +{bot['yesterday_file_count']:,}"
             f" · 集合 {bot['col_count']:,} · 用户 {bot['user_count']:,}"
         )
     parts.append("使用 /export 导出完整数据。")

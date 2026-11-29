@@ -26,7 +26,7 @@ FRAME_ANCESTORS = "frame-ancestors 'self' https://web.telegram.org https://*.tel
 INIT_DATA_MAX_AGE = 86400  # initData 一天有效，过期重新打开面板即可刷新
 
 PANEL_BOT_STATUSES = ('active', 'revoked', 'banned', 'all')
-PANEL_BOT_SORTS = ('name', 'today', 'created', 'files')
+PANEL_BOT_SORTS = ('name', 'today', 'yesterday', 'created', 'files')
 PANEL_PAGE_SIZE = 20
 GIFT_SEND_DELAY = 0.3  # 批量私信间隔（秒），防触发限流
 PANEL_CODE_STATUSES = ('pending', 'used', 'cancelled', 'all')
@@ -152,6 +152,8 @@ def add_panel_routes(app: web.Application, bot_token: str, admin_ids) -> None:
                 'status_label': _STATUS_LABELS.get(b['status'], b['status']),
                 'created_at': b['created_at'][:19], 'node_id': b['node_id'],
                 'file_count': b['file_count'],
+                'today_file_count': b['today_file_count'],
+                'yesterday_file_count': b['yesterday_file_count'],
             } for b in bots],
             'total': total, 'page': page,
             'last_page': max(1, (total + PANEL_PAGE_SIZE - 1) // PANEL_PAGE_SIZE),

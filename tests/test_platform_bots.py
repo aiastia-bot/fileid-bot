@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -49,6 +49,14 @@ async def test_platform_bots_pages_edit_one_message_and_preserve_filters(databas
                         telegram_file_id=f'old{i}', user_id=1, created_at='2000-01-01')
             for i in range(3)
         ])
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        session.add(FileMapping(bot_db_id=2, code='ydb2', file_type='photo',
+                                telegram_file_id='ydb2', user_id=1, created_at=yesterday))
+        session.add_all([
+            FileMapping(bot_db_id=3, code=f'ydb3{i}', file_type='photo',
+                        telegram_file_id=f'ydb3{i}', user_id=1, created_at=yesterday)
+            for i in range(2)
+        ])
         session.add(Collection(bot_db_id=1, code='collection', status='completed'))
         await session.commit()
 
@@ -65,7 +73,7 @@ async def test_platform_bots_pages_edit_one_message_and_preserve_filters(databas
     assert f'第 1/3 页 · 共 {total} 个' in first_page
     assert '@pagebot01' in first_page and '&lt;文件 Bot&gt;' in first_page
     assert '🟢 运行中' in first_page and '🔴 未加载' in first_page
-    assert '文件 2 · 今日 +1 · 集合 1 · 用户 1' in first_page
+    assert '文件 2 · 今日 +1 · 昨日 +0 · 集合 1 · 用户 1' in first_page
     assert '@emptybot' not in first_page
     page_buttons = reply.call_args.kwargs['reply_markup'].inline_keyboard[1]
     assert [button.text for button in page_buttons] == ['· 1 ·', '2', '3']
@@ -101,6 +109,16 @@ async def test_platform_bots_pages_edit_one_message_and_preserve_filters(databas
         await admin.platform_bots_callback(callback_update, context)
         sorted_page = query.edit_message_text.call_args.args[0]
         assert sorted_page.index(f'@pagebot{first_id:02d}') < sorted_page.index(f'@pagebot{second_id:02d}')
+
+    query.data = next(button.callback_data for button in sort_buttons if button.text == '昨日新增')
+    await admin.platform_bots_callback(callback_update, context)
+    by_yesterday = query.edit_message_text.call_args.args[0]
+    assert '按昨日新增 ↓' in by_yesterday
+    # 昨日有新增的排前：bot3（2 个）→ bot2（1 个）→ 无新增的
+    assert by_yesterday.index('@pagebot03') < by_yesterday.index('@pagebot02')
+    assert by_yesterday.index('@pagebot02') < by_yesterday.index('@pagebot01')
+    assert '文件 3 · 今日 +0 · 昨日 +2' in by_yesterday
+    assert '文件 2 · 今日 +0 · 昨日 +1' in by_yesterday
 
     monkeypatch.setattr('config.ROLE', 'master')
     query.data = 'platform_bots|active|1'

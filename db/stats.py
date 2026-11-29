@@ -117,8 +117,10 @@ async def get_platform_bot_page(
     status: str, *, page: int, page_size: int, sort: str = 'name', search: str = ''
 ) -> tuple[List[Dict], int, int]:
     """先给匹配的 Bot 排序，再取一页并计算详情。search 模糊匹配用户名/主人 ID。"""
-    from datetime import datetime
-    today = datetime.now().strftime("%Y-%m-%d")
+    from datetime import datetime, timedelta
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    yesterday = (now - timedelta(days=1)).strftime("%Y-%m-%d")
 
     async with get_session() as session:
         cols = (
@@ -158,6 +160,16 @@ async def get_platform_bot_page(
             )
             query = query.add_columns(today_file_count)
             order.insert(0, today_file_count.desc())
+        elif sort == 'yesterday':
+            yesterday_file_count = (
+                select(func.count()).select_from(FileMapping)
+                .where(FileMapping.bot_db_id == UserBot.id,
+                       FileMapping.created_at >= yesterday,
+                       FileMapping.created_at < today)
+                .scalar_subquery().label('yesterday_file_count')
+            )
+            query = query.add_columns(yesterday_file_count)
+            order.insert(0, yesterday_file_count.desc())
         elif sort == 'created':
             order.insert(0, UserBot.created_at.desc())
         elif sort == 'files':
@@ -180,6 +192,18 @@ async def get_platform_bot_page(
                 .group_by(FileMapping.bot_db_id)
             )
             today_counts = dict(result.fetchall())
+
+        if sort == 'yesterday':
+            yesterday_counts = {bot.id: bot.yesterday_file_count for bot in bots}
+        else:
+            result = await session.execute(
+                select(FileMapping.bot_db_id, func.count())
+                .where(FileMapping.bot_db_id.in_(bot_ids),
+                       FileMapping.created_at >= yesterday,
+                       FileMapping.created_at < today)
+                .group_by(FileMapping.bot_db_id)
+            )
+            yesterday_counts = dict(result.fetchall())
 
         result = await session.execute(
             select(Collection.bot_db_id, func.count())
@@ -207,6 +231,7 @@ async def get_platform_bot_page(
                 'node_id': b.node_id,
                 'file_count': b.file_count,
                 'today_file_count': today_counts.get(b[0], 0),
+                'yesterday_file_count': yesterday_counts.get(b[0], 0),
                 'col_count': col_counts.get(b[0], 0),
                 'user_count': user_counts.get(b[0], 0),
             }

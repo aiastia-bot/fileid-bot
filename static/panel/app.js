@@ -19,6 +19,8 @@ window.addEventListener('error', e => showFatal(e.message || e.type));
 window.addEventListener('unhandledrejection', e => showFatal(e.reason?.message || String(e.reason)));
 
 const BOT_FILTERS = [['all', '全部'], ['active', '活跃'], ['revoked', 'Token 失效'], ['banned', '封禁']];
+const BOT_SORTS = [['name', '用户名'], ['today', '今日新增'], ['yesterday', '昨日新增'],
+                   ['created', '创建日期'], ['files', '文件总数']];
 const CODE_FILTERS = [['pending', '待兑换'], ['used', '已兑换'], ['cancelled', '已作废'], ['all', '全部']];
 const FILE_TYPES = [['', '全部'], ['photo', '图片'], ['video', '视频'], ['document', '文档'],
                     ['audio', '音频'], ['voice', '语音'], ['animation', '动图']];
@@ -93,7 +95,7 @@ Vue.createApp({
       stats: null,
       // Bot 列表
       bots: [], botsLoaded: false, botsTotal: 0, botPage: 1, botLastPage: 1,
-      botStatus: 'all', botSearch: '',
+      botStatus: 'all', botSort: 'name', botSearch: '',
       detail: null,  // {botId, username, tab, fileType, sort, page, lastPage, total, files, collections, loading, error}
       // 用户查询
       uidInput: '', userResult: null,
@@ -101,6 +103,7 @@ Vue.createApp({
       codes: [], codesLoaded: false, codeStatus: 'pending',
       showGen: false, genForm: { level: 1, months: 12, count: 5, expiresDays: '' },
       genResult: null, genError: '', copied: '', revokeBatch: '',
+      pageCopied: '',
       // 会员
       vips: [], vipsLoaded: false, showVipForm: false,
       vipForm: { userId: '', level: 1, months: 12 }, vipResult: '', vipError: '',
@@ -112,7 +115,7 @@ Vue.createApp({
       orders: [], ordersLoaded: false,
       errors: {},
       // 常量
-      botFilters: BOT_FILTERS, codeFilters: CODE_FILTERS,
+      botFilters: BOT_FILTERS, botSorts: BOT_SORTS, codeFilters: CODE_FILTERS,
       fileTypes: FILE_TYPES, fileSorts: FILE_SORTS, levels: LEVELS,
     };
   },
@@ -159,7 +162,7 @@ Vue.createApp({
     async loadBots() {
       try {
         const search = this.botSearch ? `&search=${encodeURIComponent(this.botSearch)}` : '';
-        const data = await api(`/bots?status=${this.botStatus}&page=${this.botPage}${search}`);
+        const data = await api(`/bots?status=${this.botStatus}&sort=${this.botSort}&page=${this.botPage}${search}`);
         this.bots = data.bots; this.botsTotal = data.total;
         this.botPage = data.page; this.botLastPage = data.last_page;
         this.botsLoaded = true; this.errors.bots = '';
@@ -167,6 +170,9 @@ Vue.createApp({
     },
     setBotFilter(value) {
       this.botStatus = value; this.botPage = 1; this.closeDetail(); this.loadBots();
+    },
+    setBotSort(value) {
+      this.botSort = value; this.botPage = 1; this.loadBots();
     },
     runSearch() {
       this.botPage = 1; this.closeDetail(); this.loadBots();
@@ -188,6 +194,7 @@ Vue.createApp({
       const detail = this.detail;
       if (!detail) return;
       detail.loading = true; detail.error = '';
+      this.pageCopied = '';
       try {
         if (detail.tab === 'files') {
           const type = detail.fileType ? `&file_type=${detail.fileType}` : '';
@@ -230,13 +237,33 @@ Vue.createApp({
         } catch (e) { this.genError = e.message; }
       });
     },
-    async copyCodes() {
-      if (!this.genResult) return;
-      const text = this.genResult.codes.join('\n');
+    async copyText(text, okMsg, key) {
+      // Mini App WebView 里 clipboard API 可能不可用，降级 execCommand
       try {
         await navigator.clipboard.writeText(text);
-        this.copied = '已复制到剪贴板';
-      } catch (e) { this.copied = '长按上方文本手动复制'; }
+        this[key] = okMsg;
+        return;
+      } catch (e) { /* 走降级路径 */ }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      this[key] = ok ? okMsg : '复制失败，请手动选择文本复制';
+    },
+    async copyCodes() {
+      if (!this.genResult) return;
+      await this.copyText(this.genResult.codes.join('\n'), '已复制到剪贴板', 'copied');
+    },
+    async copyPage() {
+      const detail = this.detail;
+      if (!detail || !detail.files.length) return;
+      const text = detail.files.map(f => f.code).join('\n');
+      await this.copyText(text, `已复制本页 ${detail.files.length} 个码`, 'pageCopied');
     },
     async cancelCode(code) {
       const ok = await confirmDialog(`确定作废 ${code}？已生成的码将无法再兑换。`);
