@@ -61,11 +61,10 @@ async def cleanup_records() -> int:
 
 
 async def auto_purge_dead_bots() -> int:
-    """死亡超过宽限期的 Bot 自动清理文件记录并移出备份组
+    """Token 失效超过宽限期的 Bot 自动清理文件记录并移出备份组
 
-    覆盖 revoked（Token 被撤销）/ deleted（主人删除）/ banned（被封禁）；
-    admin_stopped / paused 属临时状态不清理。宽限期内主人 /updatetoken
-    或恢复 Bot 会改回 active，自然跳过。清理前按剩余天数提前提醒主人。
+    仅处理 revoked 状态。宽限期内主人 /updatetoken 恢复 Bot 后会改回
+    active。清理前按剩余天数提前提醒主人。
     返回清理的 Bot 数。
     """
     from config import AUTO_PURGE_DEAD_BOT_DAYS, ADMIN_IDS

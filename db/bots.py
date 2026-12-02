@@ -388,11 +388,10 @@ async def set_platform_setting(key: str, value: str) -> bool:
 
 async def get_dead_bots_past_grace(days: int, limit: int = 20,
                                    not_before: str = None) -> List[Dict]:
-    """死亡超过宽限期的 Bot（revoked/deleted/banned），供自动清理使用
+    """Token 失效超过宽限期的 Bot（revoked），供自动清理使用
 
     updated_at 是 "%Y-%m-%d %H:%M:%S" 字符串，字典序即时间序。
     not_before：只考虑该时刻之后死亡的 Bot（部署基线，保护存量数据）。
-    admin_stopped / paused 属临时状态，不参与自动清理。
     purged_at 非空 = 已被自动清理过，跳过（复活回 active 时清空标记）。
     """
     if days <= 0:
@@ -400,7 +399,7 @@ async def get_dead_bots_past_grace(days: int, limit: int = 20,
     cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
     async with get_session() as session:
         query = select(UserBot).where(
-            UserBot.status.in_(['revoked', 'deleted', 'banned']),
+            UserBot.status == 'revoked',
             UserBot.updated_at.isnot(None),
             UserBot.updated_at < cutoff,
             UserBot.purged_at.is_(None),

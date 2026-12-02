@@ -520,6 +520,8 @@ class TestAutoPurgeGrace(unittest.IsolatedAsyncioTestCase):
         revoked_fresh = await _add_bot(300, 302, 'deadfresh')
         stopped = await _add_bot(300, 303, 'adminstopped', status='admin_stopped')
         active = await _add_bot(300, 304, 'alive')
+        deleted = await _add_bot(300, 305, 'deleted', status='deleted')
+        banned = await _add_bot(300, 306, 'banned', status='banned')
 
         from db import update_user_bot_status
         await update_user_bot_status(revoked_old, 'revoked')
@@ -528,7 +530,7 @@ class TestAutoPurgeGrace(unittest.IsolatedAsyncioTestCase):
             from sqlalchemy import update as sa_update
             from db.models import UserBot
             await session.execute(sa_update(UserBot).where(
-                UserBot.id == revoked_old).values(updated_at=old))
+                UserBot.id.in_([revoked_old, deleted, banned])).values(updated_at=old))
             await session.execute(sa_update(UserBot).where(
                 UserBot.id == revoked_fresh).values(updated_at=fresh))
             await session.commit()
@@ -538,6 +540,7 @@ class TestAutoPurgeGrace(unittest.IsolatedAsyncioTestCase):
         assert revoked_old in ids, '超过宽限期的 revoked 应入选'
         assert revoked_fresh not in ids, '宽限期内不清理'
         assert stopped not in ids and active not in ids, '临时状态/活跃 Bot 不清理'
+        assert deleted not in ids and banned not in ids, '已删除或封禁的 Bot 不自动清理'
         assert await get_dead_bots_past_grace(0) == [], '0 = 禁用'
 
         # 部署基线：早于基线死亡的存量 Bot 不入选（保护已有数据）

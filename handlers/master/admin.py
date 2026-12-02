@@ -985,7 +985,7 @@ async def help_admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         "• <code>/broadcast user 消息内容</code> — 广播消息\n"
         "• <code>/export</code> — 导出数据\n"
         "• <code>/purge @bot</code> — 手动清理死亡 Bot 的文件记录（二次确认）\n"
-        "  自动模式：revoked/deleted/banned 超过 AUTO_PURGE_DEAD_BOT_DAYS 天\n"
+        "  自动模式：仅 Token 失效（revoked）超过 AUTO_PURGE_DEAD_BOT_DAYS 天\n"
         "  （默认 7，0=禁用）自动清理并通知，剩 3/2/1 天时提前提醒主人；\n"
         "  SQLite 删后可跑 VACUUM 归还磁盘\n\n"
         "━━━━━━━━━━━━━━━━━━\n"

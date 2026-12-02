@@ -243,8 +243,8 @@ BACKUP_ENABLED = os.environ.get('BACKUP_ENABLED', '1') == '1'   # 全局开关
 BACKUP_FANOUT = int(os.environ.get('BACKUP_FANOUT', '2'))       # 备份 Bot 的分发宽度（主 Bot 固定只推 1 个）
 BACKUP_RECONCILE_INTERVAL = int(os.environ.get('BACKUP_RECONCILE_INTERVAL', '60'))  # 补位检查周期（秒）
 
-# ===== 死亡 Bot 自动清理 =====
-# Token 被撤销(revoked)/被删除(deleted)/被封禁(banned) 超过 N 天后，
+# ===== Token 失效 Bot 自动清理 =====
+# Token 失效（revoked）超过 N 天后，
 # 自动清理其全部文件记录并移出备份组（期间主人 /updatetoken 恢复即可取消清理）
 # 0 = 禁用自动清理，只靠管理员 /purge 手动清理
 AUTO_PURGE_DEAD_BOT_DAYS = int(os.environ.get('AUTO_PURGE_DEAD_BOT_DAYS', '7'))
